@@ -40,6 +40,14 @@ Suggested task split:
 2. A faster I/O task for terminal updates if your project architecture uses one
 3. An HMI or ADS-facing layer that reads and writes only the `gExtruder*` structures
 
+The OPC UA adapter holds command bits high for `200 ms` so the cyclic task can
+sample rising-edge commands. Keep the pulse longer than the configured PLC scan
+period if the control task interval changes.
+
+Alarm acknowledgement uses the dedicated `gExtruderCmd.AcknowledgeAlarms`
+command and is reflected by `gExtruderStatus.AlarmAcknowledged`. It does not
+reset the controller or clear active fault conditions.
+
 Suggested first physical mapping:
 
 1. Map thermocouple inputs to `gExtruderAI.Zone*Temp_C` and `gExtruderAI.DieTemp_C`

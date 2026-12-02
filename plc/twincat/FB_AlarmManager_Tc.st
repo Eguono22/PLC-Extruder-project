@@ -1,5 +1,6 @@
 FUNCTION_BLOCK FB_AlarmManager_Tc
 VAR_INPUT
+    AcknowledgeCmd : BOOL;
     Warning01 : BOOL;
     Warning02 : BOOL;
     Warning03 : BOOL;
@@ -15,10 +16,15 @@ VAR_INPUT
 END_VAR
 VAR_OUTPUT
     Summary : ST_ExtruderAlarmSummary;
+    Acknowledged : BOOL;
 END_VAR
 VAR
     AlarmWord : DWORD;
+    PreviousAlarmWord : DWORD;
+    rtAcknowledge : R_TRIG;
 END_VAR
+
+rtAcknowledge(CLK := AcknowledgeCmd);
 
 Summary.WarningCount := 0;
 Summary.FaultCount := 0;
@@ -44,5 +50,14 @@ Summary.AnyWarning := Summary.WarningCount > 0;
 Summary.AnyFault := Summary.FaultCount > 0;
 Summary.AnyCritical := Summary.CriticalCount > 0;
 Summary.AlarmWord := AlarmWord;
+
+IF AlarmWord = DWORD#0 THEN
+    Acknowledged := FALSE;
+ELSIF AlarmWord <> PreviousAlarmWord THEN
+    Acknowledged := FALSE;
+ELSIF rtAcknowledge.Q THEN
+    Acknowledged := TRUE;
+END_IF;
+PreviousAlarmWord := AlarmWord;
 
 END_FUNCTION_BLOCK

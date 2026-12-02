@@ -4,6 +4,7 @@ STRUCT
     Stop : BOOL;
     Reset : BOOL;
     EmergencyStop : BOOL;
+    AcknowledgeAlarms : BOOL;
     Mode : E_ExtruderMode_Tc;
     RecipeId : E_RecipeId_Tc;
     RecipeFeedRateKgH : LREAL;
@@ -87,6 +88,7 @@ STRUCT
     ScanNumber : UDINT;
     AnyWarning : BOOL;
     AnyAlarm : BOOL;
+    AlarmAcknowledged : BOOL;
     HeaterAllAtSetpoint : BOOL;
     DieAtSetpoint : BOOL;
     FeedRateSetpointKgH : LREAL;

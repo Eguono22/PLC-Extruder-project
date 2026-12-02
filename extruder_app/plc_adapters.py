@@ -160,6 +160,7 @@ class OpcUaPlcAdapter(BasePlcAdapter):
     """OPC UA-backed PLC adapter for TwinCAT-style extruder tags."""
 
     mode_name = "opcua"
+    COMMAND_PULSE_S = 0.2
 
     def __init__(
         self,
@@ -193,6 +194,7 @@ class OpcUaPlcAdapter(BasePlcAdapter):
             "alarm_summary": self._node("gExtruderStatus.AlarmSummary.AlarmWord"),
             "alarm_any": self._node("gExtruderStatus.AnyAlarm"),
             "alarm_warning": self._node("gExtruderStatus.AnyWarning"),
+            "alarm_acknowledged": self._node("gExtruderStatus.AlarmAcknowledged"),
             "heater_all_at_setpoint": self._node("gExtruderStatus.HeaterAllAtSetpoint"),
             "die_at_setpoint": self._node("gExtruderStatus.DieAtSetpoint"),
             "feed_rate_setpoint": self._node("gExtruderStatus.FeedRateSetpointKgH"),
@@ -257,7 +259,7 @@ class OpcUaPlcAdapter(BasePlcAdapter):
         async def _pulser(client: Client) -> None:
             node = client.get_node(node_id)
             await node.write_value(True)
-            await asyncio.sleep(0.05)
+            await asyncio.sleep(self.COMMAND_PULSE_S)
             await node.write_value(False)
 
         await self._run_with_client(_pulser)
@@ -379,6 +381,7 @@ class OpcUaPlcAdapter(BasePlcAdapter):
                     message=summary,
                     severity=severity,
                     timestamp=time.time(),
+                    acknowledged=bool(values["alarm_acknowledged"]),
                 )
             )
 
@@ -465,8 +468,11 @@ class OpcUaPlcAdapter(BasePlcAdapter):
         self._run_command(self._pulse_bool(self._node("gExtruderCmd.EmergencyStop")))
 
     def acknowledge_alarms(self) -> int:
-        if self._run_command(self._pulse_bool(self._node("gExtruderCmd.Reset"))):
-            return len(self._cached_alarms)
+        unacknowledged_count = sum(not alarm.acknowledged for alarm in self._cached_alarms)
+        if unacknowledged_count and self._run_command(
+            self._pulse_bool(self._node("gExtruderCmd.AcknowledgeAlarms"))
+        ):
+            return unacknowledged_count
         return 0
 
     def set_recipe(

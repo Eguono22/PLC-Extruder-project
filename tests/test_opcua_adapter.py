@@ -1,5 +1,7 @@
 """Tests for OPC UA adapter mapping helpers."""
 
+import asyncio
+
 from extruder_app.plc_adapters import OpcUaPlcAdapter
 
 
@@ -13,8 +15,9 @@ class TestOpcUaAdapterHelpers:
             "run_time_s": 12.5,
             "safety_state": "SAFE",
             "alarm_summary": 0,
-            "alarm_any": False,
+            "alarm_any": True,
             "alarm_warning": False,
+            "alarm_acknowledged": True,
             "heater_all_at_setpoint": True,
             "die_at_setpoint": True,
             "feed_rate_setpoint": 50.0,
@@ -43,6 +46,7 @@ class TestOpcUaAdapterHelpers:
         assert snapshot["heater"]["all_at_setpoint"] is True
         assert snapshot["die"]["melt_pressure_bar"] == 110.0
         assert snapshot["motor"]["actual_rpm"] == 80.0
+        assert snapshot["active_alarms"][0]["acknowledged"] is True
 
     def test_node_builder_uses_prefix(self):
         adapter = OpcUaPlcAdapter.__new__(OpcUaPlcAdapter)
@@ -97,3 +101,71 @@ class TestOpcUaAdapterHelpers:
         assert adapter._connected is False
         assert adapter._last_poll_succeeded is False
         assert adapter._last_error == "PLC offline"
+
+    def test_command_pulse_spans_two_hundred_milliseconds(self, monkeypatch):
+        adapter = OpcUaPlcAdapter.__new__(OpcUaPlcAdapter)
+        adapter.endpoint = "opc.tcp://127.0.0.1:4840"
+        adapter.timeout_s = 5.0
+        writes = []
+        delays = []
+
+        class FakeNode:
+            async def write_value(self, value):
+                writes.append(value)
+
+        class FakeClient:
+            async def connect(self):
+                pass
+
+            async def disconnect(self):
+                pass
+
+            def get_node(self, _node_id):
+                return FakeNode()
+
+        async def fake_sleep(delay):
+            delays.append(delay)
+
+        monkeypatch.setattr("extruder_app.plc_adapters.Client", lambda **_kwargs: FakeClient())
+        monkeypatch.setattr("extruder_app.plc_adapters.asyncio.sleep", fake_sleep)
+
+        asyncio.run(adapter._pulse_bool("ns=2;s=gExtruderCmd.EmergencyStop"))
+
+        assert writes == [True, False]
+        assert delays == [0.2]
+
+    def test_acknowledge_alarms_uses_ack_command_not_controller_reset(self, monkeypatch):
+        adapter = OpcUaPlcAdapter.__new__(OpcUaPlcAdapter)
+        adapter.endpoint = "opc.tcp://127.0.0.1:4840"
+        adapter.timeout_s = 5.0
+        adapter.node_prefix = "ns=2;s="
+
+        class FakeAlarm:
+            acknowledged = False
+
+        adapter._cached_alarms = [FakeAlarm()]
+        requested_nodes = []
+
+        class FakeNode:
+            async def write_value(self, _value):
+                pass
+
+        class FakeClient:
+            async def connect(self):
+                pass
+
+            async def disconnect(self):
+                pass
+
+            def get_node(self, node_id):
+                requested_nodes.append(node_id)
+                return FakeNode()
+
+        async def fake_sleep(_delay):
+            pass
+
+        monkeypatch.setattr("extruder_app.plc_adapters.Client", lambda **_kwargs: FakeClient())
+        monkeypatch.setattr("extruder_app.plc_adapters.asyncio.sleep", fake_sleep)
+
+        assert adapter.acknowledge_alarms() == 1
+        assert requested_nodes == ["ns=2;s=gExtruderCmd.AcknowledgeAlarms"]

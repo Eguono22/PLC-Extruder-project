@@ -1,10 +1,16 @@
 """Tests for commissioning helpers."""
 
 from extruder_app.commissioning import (
+    EXPECTED_OPCUA_SYMBOLS,
     OpcUaSymbolCheck,
     prefixed_node_ids,
     summarize_symbol_checks,
 )
+
+
+def test_expected_symbols_include_alarm_acknowledgement_contract():
+    assert "gExtruderCmd.AcknowledgeAlarms" in EXPECTED_OPCUA_SYMBOLS
+    assert "gExtruderStatus.AlarmAcknowledged" in EXPECTED_OPCUA_SYMBOLS
 
 
 def test_prefixed_node_ids_uses_configured_prefix():

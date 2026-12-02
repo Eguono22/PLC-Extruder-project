@@ -157,6 +157,7 @@ SafetyEStopActive :=
     Motor.FaultActive;
 
 AlarmMgr(
+    AcknowledgeCmd := gExtruderCmd.AcknowledgeAlarms,
     Warning01 := Zone1.UnderTempAlarm,
     Warning02 := Zone2.UnderTempAlarm,
     Warning03 := Zone3.UnderTempAlarm,
@@ -229,6 +230,7 @@ gExtruderStatus.RunTime_s := Ctrl.RunTime_s;
 gExtruderStatus.ScanNumber := Ctrl.ScanNumber;
 gExtruderStatus.AnyWarning := AnyWarning;
 gExtruderStatus.AnyAlarm := AlarmMgr.Summary.AnyWarning OR AlarmMgr.Summary.AnyFault OR AlarmMgr.Summary.AnyCritical;
+gExtruderStatus.AlarmAcknowledged := AlarmMgr.Acknowledged;
 gExtruderStatus.HeaterAllAtSetpoint :=
     Zone1.AtSetpoint AND
     Zone2.AtSetpoint AND
